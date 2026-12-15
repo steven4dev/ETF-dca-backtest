@@ -1,0 +1,43 @@
+name: 每日自動更新 ETF 資料
+
+on:
+  schedule:
+    # 台灣時間 15:30（UTC+8），換算 UTC 07:30，週一到週五
+    - cron: '30 7 * * 1-5'
+  workflow_dispatch:  # 允許手動觸發
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install yfinance pandas numpy
+
+      - name: Download latest data
+        run: python -X utf8 download_data.py
+
+      - name: Generate HTML
+        run: python -X utf8 generate_html.py
+
+      - name: Commit and push if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --staged --quiet; then
+            echo "No changes, skipping commit."
+          else
+            DATE=$(date -u +"%Y-%m-%d" --date="8 hours")
+            git commit -m "自動更新數據至 ${DATE}"
+            git push
+          fi
